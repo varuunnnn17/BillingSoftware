@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Quotations — Veranjaneya Billing</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <div class="app-layout">
+        <div id="sidebar-mount"></div>
+        <div class="main-content">
+            <header class="top-header no-print">
+                <div>
+                    <div class="page-title">Quotations</div>
+                    <div class="page-subtitle">Create &amp; manage quotations — convert to invoices</div>
+                </div>
+                <div class="header-actions">
+                    <div class="search-bar">
+                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0" />
+                        </svg>
+                        <input type="text" id="search-input" placeholder="Search quotations..." oninput="renderList()">
+                    </div>
+                    <button class="btn btn-primary" onclick="openCreate()">
+                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                        </svg>
+                        New Quotation
+                    </button>
+                </div>
+            </header>
+            <div class="page-body">
+                <div class="card">
+                    <div class="card-header"><span class="card-title">All Quotations</span><span id="q-count"
+                            style="font-size:12px;color:var(--text-muted)"></span></div>
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Quotation No</th>
+                                    <th>Customer</th>
+                                    <th>Date</th>
+                                    <th>Valid Until</th>
+                                    <th>Amount</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="q-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CREATE / EDIT MODAL -->
+    <div class="modal-overlay" id="create-modal">
+        <div class="modal modal-xl">
+            <div class="modal-header">
+                <span class="modal-title" id="modal-title">Create Quotation</span>
+                <button class="modal-close" onclick="closeModal('create-modal')"><svg fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="edit-id">
+                <div class="form-row">
+                    <div class="form-group"><label>Quotation No</label><input type="text" id="f-qno" readonly
+                            style="background:#f9fafb"></div>
+                    <div class="form-group"><label>Date</label><input type="date" id="f-date"></div>
+                    <div class="form-group"><label>Valid Until</label><input type="date" id="f-valid"></div>
+                </div>
+
+                <!-- Customer Section -->
+                <div style="background:#f9fafb;border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:14px">
+                    <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);margin-bottom:10px">
+                        Customer / Bill To</div>
+                    <div class="form-row">
+                        <div class="form-group"><label>Customer</label>
+                            <select id="f-customer" onchange="onCustChange()">
+                                <option value="">Select Customer</option>
+                            </select>
+                        </div>
+                        <div class="form-group"><label>GSTIN</label><input type="text" id="f-cgstin"
+                                placeholder="Customer GSTIN"></div>
+                        <div class="form-group"><label>State</label>
+                            <select id="f-cstate" onchange="onStateChange()">
+                                <option value="">Select State</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group"><label>Address</label><input type="text" id="f-caddr"
+                            placeholder="Customer address"></div>
+                    <div id="gst-badge" style="margin-top:5px"></div>
+                </div>
+
+                <!-- Items -->
+                <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);margin-bottom:8px">Items</div>
+                <div class="items-section">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Product / Description</th>
+                                <th>HSN</th>
+                                <th>Qty</th>
+                                <th>Unit</th>
+                                <th>Rate (₹)</th>
+                                <th>Disc%</th>
+                                <th>GST%</th>
+                                <th>Taxable</th>
+                                <th>GST Amt</th>
+                                <th>Total</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="items-tbody"></tbody>
+                    </table>
+                </div>
+                <button class="btn btn-outline btn-sm" onclick="addItem()" style="margin-bottom:14px">
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                    </svg>Add Item
+                </button>
+
+                <!-- GST Summary -->
+                <div class="gst-summary">
+                    <div class="gst-row"><span>Subtotal (Taxable)</span><span id="s-subtotal">₹0.00</span></div>
+                    <div class="gst-row" id="r-cgst"><span>CGST</span><span id="s-cgst">₹0.00</span></div>
+                    <div class="gst-row" id="r-sgst"><span>SGST</span><span id="s-sgst">₹0.00</span></div>
+                    <div class="gst-row" id="r-igst" style="display:none"><span>IGST</span><span id="s-igst">₹0.00</span></div>
+                    <div class="gst-row total"><span>Grand Total</span><span id="s-total">₹0.00</span></div>
+                </div>
+                <div class="form-group" style="margin-top:14px"><label>Terms &amp; Conditions</label>
+                    <textarea id="f-terms" rows="3"></textarea>
+                </div>
+                <div class="form-group"><label>Notes</label><input type="text" id="f-notes"
+                        placeholder="Additional notes"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeModal('create-modal')">Cancel</button>
+                <button class="btn btn-primary" onclick="saveQuotation()">Save Quotation</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- VIEW MODAL -->
+    <div class="modal-overlay modal-xl" id="view-modal">
+        <div class="modal modal-xl">
+            <div class="modal-header no-print">
+                <span class="modal-title">Quotation Preview</span>
+                <div style="display:flex;gap:8px;margin-left:auto;align-items:center;">
+                    <button class="btn btn-outline btn-sm" onclick="convertToInvoice()">
+                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        Convert to Invoice
+                    </button>
+                    <button class="btn btn-whatsapp btn-sm" onclick="shareWhatsApp()">
+                        <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14">
+                            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
+                        </svg>
+                        WhatsApp
+                    </button>
+                    <button class="btn btn-primary btn-sm" onclick="printQuotation()">
+                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                        </svg>Print / Save PDF
+                    </button>
+                    <button class="modal-close" onclick="closeModal('view-modal')"><svg fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M6 18L18 6M6 6l12 12" />
+                        </svg></button>
+                </div>
+            </div>
+            <div class="modal-body" id="q-preview"></div>
+        </div>
+    </div>
+
+    <div id="toast-container" class="toast-container"></div>
+    <script src="js/app.js?v=2.1"></script>
+    <script>
+        Auth.require();
+
+        let currentGSTType = 'intra';
+        let items = [];
+        let viewingQ = null;
+
+        function openCreate(editId = null) {
+            items = [];
+            const q = editId ? DB.getQuotation(editId) : null;
+            const s = DB.getSettings();
+            document.getElementById('edit-id').value = editId || '';
+            document.getElementById('modal-title').textContent = editId ? 'Edit Quotation' : 'Create Quotation';
+            document.getElementById('f-qno').value = q ? q.quotationNo : DB.nextQuotationNo();
+            document.getElementById('f-date').value = q ? q.date : today();
+            document.getElementById('f-valid').value = q ? q.validUntil : addDays(30);
+            document.getElementById('f-notes').value = q ? (q.notes || '') : '';
+            document.getElementById('f-terms').value = q ? (q.termsConditions || s.termsConditions) : s.termsConditions;
+
+            const custSel = document.getElementById('f-customer');
+            custSel.innerHTML = '<option value="">Select Customer</option>' + DB.getCustomers().map(c => `<option value="${c.id}" ${q && q.customerId === c.id ? 'selected' : ''}>${c.name}</option>`).join('');
+            document.getElementById('f-cstate').innerHTML = '<option value="">Select State</option>' + stateOptions();
+
+            if (q) {
+                document.getElementById('f-cgstin').value = q.customerGSTIN || '';
+                document.getElementById('f-caddr').value = q.customerAddress || '';
+                document.getElementById('f-cstate').value = q.customerStateCode || '';
+                items = q.items ? JSON.parse(JSON.stringify(q.items)) : [];
+                currentGSTType = q.gstType || 'intra';
+            } else {
+                document.getElementById('f-cgstin').value = '';
+                document.getElementById('f-caddr').value = '';
+                items = [];
+                currentGSTType = 'intra';
+            }
+            if (items.length === 0) addItem();
+            renderItems(); recalc();
+            openModal('create-modal');
+        }
+
+        function onCustChange() {
+            const c = DB.getCustomer(document.getElementById('f-customer').value);
+            if (!c) return;
+            document.getElementById('f-cgstin').value = c.gstin || '';
+            document.getElementById('f-caddr').value = [c.address, c.city, c.state].filter(Boolean).join(', ');
+            document.getElementById('f-cstate').value = c.stateCode || '';
+            onStateChange();
+        }
+
+        function onStateChange() {
+            const s = DB.getSettings();
+            currentGSTType = gstType(s.stateCode, document.getElementById('f-cstate').value);
+            document.getElementById('gst-badge').innerHTML = currentGSTType === 'inter'
+                ? `<span class="badge badge-info">IGST (Inter-State Supply)</span>`
+                : `<span class="badge badge-success">CGST + SGST (Intra-State)</span>`;
+            recalc();
+        }
+
+        function addItem() {
+            items.push({ name: '', hsnCode: '', qty: 1, unit: 'Nos', rate: 0, discount: 0, gstRate: 18 });
+            renderItems();
+        }
+
+        function removeItem(i) { items.splice(i, 1); renderItems(); recalc(); }
+
+        function renderItems() {
+            const prods = DB.getProducts();
+            document.getElementById('items-tbody').innerHTML = items.map((it, i) => `
+    <tr>
+      <td>${i + 1}</td>
+      <td>
+        <select onchange="onProdSel(${i},this)" style="width:100%;min-width:150px">
+          <option value="">-- Select --</option>
+          ${prods.map(p => `<option value="${p.id}" ${it.productId === p.id ? 'selected' : ''}>${p.name}</option>`).join('')}
+        </select>
+        <input type="text" value="${it.name || ''}" placeholder="Description" oninput="updItem(${i},'name',this.value)" style="margin-top:2px">
+      </td>
+      <td><input type="text" value="${it.hsnCode || ''}" oninput="updItem(${i},'hsnCode',this.value)" style="width:65px"></td>
+      <td><input type="number" value="${it.qty || 1}" min="0.001" step="any" oninput="updItem(${i},'qty',+this.value)" style="width:50px"></td>
+      <td><select onchange="updItem(${i},'unit',this.value)" style="width:52px">${['Nos', 'Kg', 'Mtr', 'Set', 'Pcs', 'Ltr', 'Box'].map(u => `<option ${it.unit === u ? 'selected' : ''}>${u}</option>`).join('')}</select></td>
+      <td><input type="number" value="${it.rate || 0}" min="0" step="any" oninput="updItem(${i},'rate',+this.value)" style="width:78px"></td>
+      <td><input type="number" value="${it.discount || 0}" min="0" max="100" step="any" oninput="updItem(${i},'discount',+this.value)" style="width:52px"></td>
+      <td><select onchange="updItem(${i},'gstRate',+this.value)" style="width:52px">${[0, 5, 12, 18, 28].map(r => `<option value="${r}" ${it.gstRate === r ? 'selected' : ''}>${r}%</option>`).join('')}</select></td>
+      <td style="text-align:right" id="qt-${i}">${fmtCur(getT(it))}</td>
+      <td style="text-align:right" id="qg-${i}">${fmtCur(getG(it))}</td>
+      <td style="text-align:right;font-weight:700;color:var(--accent)" id="ql-${i}">${fmtCur(getL(it))}</td>
+      <td><button onclick="removeItem(${i})" class="btn btn-ghost btn-sm" style="color:var(--error);padding:4px"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" width="13" height="13"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button></td>
+    </tr>`).join('');
+        }
+
+        function onProdSel(i, sel) {
+            const p = DB.getProduct(sel.value); if (!p) return;
+            items[i] = {
+                ...items[i],
+                productId: p.id,
+                name: p.name,
+                hsnCode: p.hsnCode || '',
+                unit: p.unit || 'Nos',
+                rate: p.rate || 0,
+                mrp: p.mrp || 0,
+                mfr: p.mfr || '',
+                gstRate: (p.gstRate !== undefined && p.gstRate !== null) ? p.gstRate : 18
+            };
+            renderItems(); recalc();
+        }
+
+        function updItem(i, f, v) {
+            items[i][f] = v;
+            const it = items[i];
+            const te = document.getElementById(`qt-${i}`); const ge = document.getElementById(`qg-${i}`); const le = document.getElementById(`ql-${i}`);
+            if (te) te.textContent = fmtCur(getT(it));
+            if (ge) ge.textContent = fmtCur(getG(it));
+            if (le) le.textContent = fmtCur(getL(it));
+            recalc();
+        }
+
+        function getT(it) { return (it.qty || 0) * (it.rate || 0) * (1 - (it.discount || 0) / 100); }
+        function getG(it) { return getT(it) * (it.gstRate || 0) / 100; }
+        function getL(it) { return getT(it) + getG(it); }
+
+        function recalc() {
+            let sub = 0, cg = 0, sg = 0, ig = 0;
+            items.forEach(it => { const t = getT(it); const g = calcGST(t, it.gstRate || 0, currentGSTType); sub += t; cg += g.cgst; sg += g.sgst; ig += g.igst; });
+            const tot = sub + cg + sg + ig;
+            document.getElementById('s-subtotal').textContent = fmtCur(sub);
+            document.getElementById('s-cgst').textContent = fmtCur(cg);
+            document.getElementById('s-sgst').textContent = fmtCur(sg);
+            document.getElementById('s-igst').textContent = fmtCur(ig);
+            document.getElementById('s-total').textContent = fmtCur(tot);
+            const inter = currentGSTType === 'inter';
+            document.getElementById('r-cgst').style.display = inter ? 'none' : '';
+            document.getElementById('r-sgst').style.display = inter ? 'none' : '';
+            document.getElementById('r-igst').style.display = inter ? '' : 'none';
+        }
+
+        async function saveQuotation() {
+            const custId = document.getElementById('f-customer').value;
+            if (!custId) { toast('Select a customer', 'error'); return; }
+            const s = DB.getSettings();
+            const cust = DB.getCustomer(custId);
+            const buyerCode = document.getElementById('f-cstate').value;
+            const gt = gstType(s.stateCode, buyerCode);
+            let sub = 0, cg = 0, sg = 0, ig = 0;
+            const processedItems = items.map(it => {
+                const t = getT(it); const g = calcGST(t, it.gstRate || 0, gt);
+                sub += t; cg += g.cgst; sg += g.sgst; ig += g.igst;
+                return { ...it, taxableAmount: t, cgst: g.cgst, sgst: g.sgst, igst: g.igst, total: t + g.total };
+            });
+            const grand = sub + cg + sg + ig;
+            const data = {
+                quotationNo: document.getElementById('f-qno').value,
+                date: document.getElementById('f-date').value,
+                validUntil: document.getElementById('f-valid').value,
+                customerId: custId, customerName: cust ? cust.name : '',
+                customerGSTIN: document.getElementById('f-cgstin').value,
+                customerAddress: document.getElementById('f-caddr').value,
+                customerStateCode: buyerCode,
+                items: processedItems, gstType: gt,
+                subtotal: sub, totalCGST: cg, totalSGST: sg, totalIGST: ig,
+                totalGST: cg + sg + ig, grandTotal: grand,
+                notes: document.getElementById('f-notes').value,
+                termsConditions: document.getElementById('f-terms').value,
+                status: 'active'
+            };
+            const editId = document.getElementById('edit-id').value;
+            if (editId) { await DB.updateQuotation(editId, data); toast('Quotation updated!'); }
+            else { await DB.addQuotation(data); toast('Quotation created!'); }
+            closeModal('create-modal'); renderList();
+        }
+
+        function renderList() {
+            const search = (document.getElementById('search-input').value || '').toLowerCase();
+            let list = DB.getQuotations().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+            if (search) list = list.filter(q => (q.quotationNo || '').toLowerCase().includes(search) || (q.customerName || '').toLowerCase().includes(search));
+            document.getElementById('q-count').textContent = `${list.length} quotation${list.length !== 1 ? 's' : ''}`;
+            const tbody = document.getElementById('q-tbody');
+            if (list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"/></svg><h3>No quotations yet</h3><p>Create your first quotation</p><button class="btn btn-primary" onclick="openCreate()">New Quotation</button></div></td></tr>`;
+                return;
+            }
+            tbody.innerHTML = list.map(q => {
+                const now = new Date(); const vd = new Date(q.validUntil);
+                const expired = q.status !== 'converted' && vd < now;
+                const badge = q.status === 'converted' ? 'badge-success' : expired ? 'badge-error' : 'badge-primary';
+                const lbl = q.status === 'converted' ? 'Converted' : expired ? 'Expired' : 'Active';
+                return `<tr>
+      <td><strong style="color:var(--accent)">${q.quotationNo}</strong></td>
+      <td>${q.customerName || '-'}</td>
+      <td>${fmtDate(q.date)}</td>
+      <td>${fmtDate(q.validUntil)}</td>
+      <td><strong>${fmtCur(q.grandTotal)}</strong></td>
+      <td><span class="badge ${badge}">${lbl}</span></td>
+      <td>
+        <div style="display:flex;gap:4px">
+          <button class="btn btn-ghost btn-sm" title="View" onclick="viewQ('${q.id}')"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" width="14" height="14"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg></button>
+          <button class="btn btn-ghost btn-sm" title="Edit" onclick="openCreate('${q.id}')"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" width="14" height="14"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></button>
+          <button class="btn btn-ghost btn-sm" title="Delete" onclick="delQ('${q.id}')" style="color:var(--error)"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" width="14" height="14"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
+        </div>
+      </td>
+    </tr>`;
+            }).join('');
+        }
+
+        function delQ(id) {
+            if (!confirm('Delete quotation?')) return;
+            DB.deleteQuotation(id); toast('Deleted', 'warning'); renderList();
+        }
+
+        function viewQ(id) {
+            viewingQ = DB.getQuotation(id);
+            if (!viewingQ) return;
+            document.getElementById('q-preview').innerHTML = buildQHTML(viewingQ);
+            openModal('view-modal');
+        }
+
+        /* ════════════════════════════════════════════════
+           BUILD QUOTATION HTML — matches invoice design
+        ════════════════════════════════════════════════ */
+        function buildQHTML(q) {
+            const s = DB.getSettings();
+            const isInter = q.gstType === 'inter';
+
+            const compName = s.name || 'Your Company Name';
+            const addressParts = [];
+            if (s.address) addressParts.push(s.address);
+            if (s.city) addressParts.push(s.city);
+            if (s.state) addressParts.push(s.state);
+            const compAddress = addressParts.join(', ') || '';
+            const compGSTIN = s.gstin || '';
+            const compPhone = s.phone || '';
+            const bankName = s.bankName || '';
+            const bankAccount = s.bankAccount || '';
+            const bankBranch = s.bankBranch || '';
+            const bankIFSC = s.bankIFSC || '';
+
+            const fmtV = v => (parseFloat(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+            // Calculations
+            const subtotal = q.subtotal || 0;
+            const cgst = q.totalCGST || 0;
+            const sgst = q.totalSGST || 0;
+            const igst = q.totalIGST || 0;
+            const totalGST = cgst + sgst + igst;
+            const grandTotalRaw = subtotal + totalGST;
+            const grandTotalRounded = Math.round(grandTotalRaw);
+            const roundOff = grandTotalRounded - grandTotalRaw;
+            const words = numWords(grandTotalRounded);
+            const avgGstRate = q.items && q.items.length > 0 ? (q.items[0].gstRate !== undefined ? q.items[0].gstRate : 18) : 18;
+
+            // Logo
+            let logoHTML = '';
+            if (s.showLogo !== false && s.logo) {
+                logoHTML = `<img src="${s.logo}" style="max-height:48px;max-width:140px;object-fit:contain;">`;
+            } else {
+                logoHTML = `<div style="width:32px;height:32px;background:white;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;color:#003366;font-size:14px;">${compName.charAt(0)}</div>`;
+            }
+
+            // Item rows
+            const rows = (q.items || []).map((it, i) => `
+                <tr style="height:34px;">
+                    <td style="padding:6px 8px;text-align:center;font-size:9pt;border:1px solid #94a3b8;font-weight:600;color:#1e293b;">${i + 1}</td>
+                    <td style="padding:6px 8px;text-align:left;font-size:9pt;border:1px solid #94a3b8;">
+                        <div style="font-weight:700;color:#0f172a;text-transform:uppercase;">${it.name || ''}</div>
+                        ${it.description ? `<div style="font-size:8pt;color:#475569;margin-top:1px;">${it.description}</div>` : ''}
+                    </td>
+                    <td style="padding:6px 8px;text-align:center;font-size:9pt;border:1px solid #94a3b8;font-family:monospace;color:#334155;">${it.hsnCode || '-'}</td>
+                    <td style="padding:6px 8px;text-align:center;font-size:9pt;border:1px solid #94a3b8;font-weight:700;">${parseFloat(it.qty || 1).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} ${it.unit || 'Nos'}</td>
+                    <td style="padding:6px 8px;text-align:right;font-size:9pt;border:1px solid #94a3b8;font-family:monospace;color:#334155;">${fmtV(it.rate)}</td>
+                    <td style="padding:6px 8px;text-align:center;font-size:9pt;border:1px solid #94a3b8;color:#334155;">${it.discount || 0}%</td>
+                    <td style="padding:6px 8px;text-align:center;font-size:9pt;border:1px solid #94a3b8;color:#334155;">${it.gstRate || 0}%</td>
+                    <td style="padding:6px 8px;text-align:right;font-size:9pt;border:1px solid #94a3b8;font-family:monospace;color:#0f172a;">${fmtV(it.taxableAmount)}</td>
+                    <td style="padding:6px 8px;text-align:right;font-size:9pt;border:1px solid #94a3b8;font-weight:700;font-family:monospace;color:#0f172a;">${fmtV(it.total)}</td>
+                </tr>`).join('');
+
+            return `
+            <div id="q-print-content" class="quotation-container" style="font-family:'Outfit','Inter',sans-serif;width:794px;height:1115px;min-height:1115px;max-height:1115px;margin:0 auto;padding:0;background:white;color:#1e293b;box-sizing:border-box;line-height:1.2;position:relative;border-radius:4px;box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);border:1px solid #e2e8f0;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;">
+
+                <!-- TOP BAR -->
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 40px;border-bottom:1px solid #e2e8f0;font-size:9px;font-weight:800;color:#475569;text-transform:uppercase;background:#f8fafc;font-family:'Outfit',sans-serif;height:26px;box-sizing:border-box;flex-shrink:0;">
+                    <span>Quotation</span>
+                    <span style="color:#003366;font-weight:900;letter-spacing:0.5px;">NOT A TAX DOCUMENT</span>
+                    <span>Customer Copy</span>
+                </div>
+
+                <!-- WAVE HEADER (identical to invoice) -->
+                <div style="position:relative;width:100%;height:125px;overflow:hidden;background:white;flex-shrink:0;">
+                    <svg width="800" height="125" viewBox="0 0 800 125" preserveAspectRatio="none" style="position:absolute;top:0;left:0;width:100%;height:125px;z-index:1;">
+                        <path d="M 0,0 L 0,120 C 160,120 320,50 480,50 C 620,50 710,95 800,95 L 800,0 Z" fill="#bae6fd"/>
+                    </svg>
+                    <svg width="800" height="125" viewBox="0 0 800 125" preserveAspectRatio="none" style="position:absolute;top:0;left:0;width:100%;height:125px;z-index:2;">
+                        <path d="M 0,0 L 0,105 C 120,105 270,125 420,65 C 510,25 600,0 680,0 Z" fill="#003366"/>
+                    </svg>
+                    <div style="position:absolute;top:0;left:0;width:100%;height:125px;z-index:3;display:flex;justify-content:space-between;align-items:center;padding:0 40px;box-sizing:border-box;">
+                        <div style="display:flex;align-items:center;gap:12px;color:white;">
+                            ${logoHTML}
+                            <div style="display:flex;flex-direction:column;text-align:left;max-width:480px;">
+                                <span style="font-size:15px;font-weight:800;letter-spacing:-0.2px;line-height:1.1;margin-bottom:2px;">${compName}</span>
+                                <span style="font-size:8.5px;opacity:0.95;line-height:1.3;font-weight:500;">${compAddress}</span>
+                                <div style="display:flex;flex-wrap:wrap;gap:10px;font-size:8.5px;opacity:0.95;margin-top:3px;font-weight:600;">
+                                    ${compGSTIN ? `<span>GSTIN: <span style="font-family:monospace;">${compGSTIN}</span></span>` : ''}
+                                    ${compPhone ? `<span>Ph: ${compPhone}</span>` : ''}
+                                    ${s.email ? `<span>Email: ${s.email}</span>` : ''}
+                                </div>
+                            </div>
+                        </div>
+                        <div style="font-size:28px;font-weight:900;color:#003366;margin-right:10px;font-family:'Outfit',sans-serif;letter-spacing:0.5px;">
+                            QUOTATION
+                        </div>
+                    </div>
+                </div>
+
+                <!-- QUOTATION NO & DATE ROW -->
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding:0 40px;flex-shrink:0;font-size:11px;font-weight:800;color:#003366;font-family:'Outfit',sans-serif;">
+                    <span>QUOTATION NO: ${q.quotationNo}</span>
+                    <span>DATE: ${fmtDate(q.date)}</span>
+                    <span style="color:#e11d48;">VALID UNTIL: ${fmtDate(q.validUntil)}</span>
+                </div>
+
+                <!-- PARTIES GRID (Bill To + Quotation Details) -->
+                <div style="padding:0 40px;margin-bottom:10px;flex-shrink:0;">
+                    <table style="width:100%;border-collapse:collapse;font-size:9.5px;border:1px solid #94a3b8;text-align:left;line-height:1.4;color:#1e293b;">
+                        <tr>
+                            <!-- BILL TO -->
+                            <td style="width:45%;border:1px solid #94a3b8;padding:8px;vertical-align:top;">
+                                <strong style="color:#475569;font-size:8.5px;display:block;margin-bottom:3px;font-family:'Outfit',sans-serif;">TO (QUOTATION FOR):-</strong>
+                                <div style="font-weight:800;font-size:11px;text-transform:uppercase;color:#0f172a;margin-bottom:2px;">${q.customerName || '-'}</div>
+                                <div style="font-size:9px;color:#475569;text-transform:uppercase;white-space:pre-line;">${q.customerAddress || ''}</div>
+                                ${q.customerGSTIN ? `<div style="font-weight:700;color:#0f172a;margin-top:4px;">GSTIN: <span style="font-family:monospace;font-size:9.5px;">${q.customerGSTIN}</span></div>` : ''}
+                            </td>
+                            <!-- QUOTATION META -->
+                            <td style="width:30%;border:1px solid #94a3b8;padding:8px;vertical-align:top;">
+                                <div style="margin-bottom:5px;">
+                                    <strong style="color:#475569;font-size:8px;font-family:'Outfit',sans-serif;">QUOTATION NO:-</strong><br>
+                                    <span style="font-weight:800;color:#003366;font-size:11px;">${q.quotationNo}</span>
+                                </div>
+                                <div style="margin-bottom:5px;">
+                                    <strong style="color:#475569;font-size:8px;font-family:'Outfit',sans-serif;">ISSUE DATE:-</strong><br>
+                                    <span style="font-weight:700;color:#0f172a;">${fmtDate(q.date)}</span>
+                                </div>
+                                <div>
+                                    <strong style="color:#475569;font-size:8px;font-family:'Outfit',sans-serif;">VALID UNTIL:-</strong><br>
+                                    <span style="font-weight:700;color:#e11d48;">${fmtDate(q.validUntil)}</span>
+                                </div>
+                            </td>
+                            <!-- COMPANY INFO (GST type, supply state) -->
+                            <td style="width:25%;border:1px solid #94a3b8;padding:8px;vertical-align:top;">
+                                <div style="margin-bottom:5px;">
+                                    <strong style="color:#475569;font-size:8px;font-family:'Outfit',sans-serif;">GST TYPE:-</strong><br>
+                                    <span style="font-weight:700;color:#0f172a;">${isInter ? 'IGST (Inter-State)' : 'CGST + SGST'}</span>
+                                </div>
+                                <div style="margin-bottom:5px;">
+                                    <strong style="color:#475569;font-size:8px;font-family:'Outfit',sans-serif;">OUR GSTIN:-</strong><br>
+                                    <span style="font-weight:700;color:#0f172a;font-family:monospace;font-size:8.5px;">${compGSTIN || '-'}</span>
+                                </div>
+                                <div>
+                                    <strong style="color:#475569;font-size:8px;font-family:'Outfit',sans-serif;">STATE CODE:-</strong><br>
+                                    <span style="font-weight:700;color:#0f172a;">${s.stateCode || '-'}</span>
+                                </div>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+
+                <!-- ITEMS TABLE (flex-grow fills the middle) -->
+                <div class="quotation-body-section" style="padding:0 40px;flex:1 1 auto;overflow:hidden;">
+                    <table class="quotation-items-table" style="width:100%;table-layout:fixed;border-collapse:collapse;font-size:9pt;border:1px solid #94a3b8;">
+                        <thead>
+                            <tr style="background:#003366;color:white;font-weight:700;height:30px;font-family:'Outfit',sans-serif;">
+                                <th style="padding:5px 6px;text-align:center;width:38px;border:1px solid #94a3b8;font-size:9pt;">SL</th>
+                                <th style="padding:5px 6px;text-align:left;border:1px solid #94a3b8;font-size:9pt;">Description of Goods</th>
+                                <th style="padding:5px 6px;text-align:center;width:62px;border:1px solid #94a3b8;font-size:9pt;">HSN/SAC</th>
+                                <th style="padding:5px 6px;text-align:center;width:70px;border:1px solid #94a3b8;font-size:9pt;">Qty / Unit</th>
+                                <th style="padding:5px 6px;text-align:right;width:68px;border:1px solid #94a3b8;font-size:9pt;">Rate</th>
+                                <th style="padding:5px 6px;text-align:center;width:42px;border:1px solid #94a3b8;font-size:9pt;">Disc%</th>
+                                <th style="padding:5px 6px;text-align:center;width:42px;border:1px solid #94a3b8;font-size:9pt;">GST%</th>
+                                <th style="padding:5px 6px;text-align:right;width:75px;border:1px solid #94a3b8;font-size:9pt;">Taxable</th>
+                                <th style="padding:5px 6px;text-align:right;width:80px;border:1px solid #94a3b8;font-size:9pt;">Total (₹)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rows}
+                            <!-- Totals row -->
+                            <tr>
+                                <!-- Left: Amount in words + tax note -->
+                                <td colspan="5" style="vertical-align:top;border:1px solid #94a3b8;text-align:left;padding:8px;line-height:1.5;font-size:9px;color:#1e293b;">
+                                    <div style="margin-bottom:6px;">
+                                        <span style="font-size:8.5px;font-weight:800;text-transform:uppercase;color:#475569;font-family:'Outfit',sans-serif;">Total Amount in Words:-</span><br>
+                                        <span style="font-weight:800;text-transform:uppercase;color:#003366;font-style:italic;font-size:9.5px;">${words}</span>
+                                    </div>
+                                    <div style="display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:8.5px;color:#475569;margin-top:10px;">
+                                        <span style="font-size:11px;font-weight:900;border:1.5px solid #475569;padding:1px 5px;border-radius:2px;color:#334155;">INR</span>
+                                        <span style="text-transform:uppercase;font-family:'Outfit',sans-serif;">[INCLUDING TAX ${avgGstRate}%]</span>
+                                        <span style="font-family:'Outfit',sans-serif;">E &amp; O.E</span>
+                                    </div>
+                                </td>
+                                <!-- Right: Calculation breakdown -->
+                                <td colspan="4" style="padding:0;vertical-align:top;border:1px solid #94a3b8;">
+                                    <table style="width:100%;border-collapse:collapse;font-size:9.5px;line-height:1.35;border:none;">
+                                        <tr style="border-bottom:1px solid #94a3b8;">
+                                            <td style="padding:5px 6px;color:#475569;text-align:right;font-weight:800;border-right:1px solid #94a3b8;font-family:'Outfit',sans-serif;">SUBTOTAL</td>
+                                            <td style="padding:5px 6px;text-align:right;font-weight:700;color:#0f172a;font-family:monospace;">${fmtV(subtotal)}</td>
+                                        </tr>
+                                        ${isInter ? `
+                                        <tr style="border-bottom:1px solid #94a3b8;">
+                                            <td style="padding:5px 6px;color:#475569;text-align:right;font-weight:800;border-right:1px solid #94a3b8;font-family:'Outfit',sans-serif;">IGST ${avgGstRate}%</td>
+                                            <td style="padding:5px 6px;text-align:right;font-weight:700;color:#0f172a;font-family:monospace;">${fmtV(igst)}</td>
+                                        </tr>` : `
+                                        <tr style="border-bottom:1px solid #94a3b8;">
+                                            <td style="padding:5px 6px;color:#475569;text-align:right;font-weight:800;border-right:1px solid #94a3b8;font-family:'Outfit',sans-serif;">CGST ${avgGstRate / 2}%</td>
+                                            <td style="padding:5px 6px;text-align:right;font-weight:700;color:#0f172a;font-family:monospace;">${fmtV(cgst)}</td>
+                                        </tr>
+                                        <tr style="border-bottom:1px solid #94a3b8;">
+                                            <td style="padding:5px 6px;color:#475569;text-align:right;font-weight:800;border-right:1px solid #94a3b8;font-family:'Outfit',sans-serif;">SGST ${avgGstRate / 2}%</td>
+                                            <td style="padding:5px 6px;text-align:right;font-weight:700;color:#0f172a;font-family:monospace;">${fmtV(sgst)}</td>
+                                        </tr>`}
+                                        <tr style="border-bottom:1px solid #94a3b8;">
+                                            <td style="padding:5px 6px;color:#475569;text-align:right;font-weight:800;border-right:1px solid #94a3b8;font-family:'Outfit',sans-serif;">ROUND OFF</td>
+                                            <td style="padding:5px 6px;text-align:right;font-weight:700;color:#0f172a;font-family:monospace;">${fmtV(roundOff)}</td>
+                                        </tr>
+                                        <tr style="background:#f8fafc;font-size:11px;">
+                                            <td style="padding:6px;color:#003366;text-align:right;font-weight:800;border-right:1px solid #94a3b8;font-family:'Outfit',sans-serif;">GRAND TOTAL</td>
+                                            <td style="padding:6px;text-align:right;color:#003366;font-weight:900;font-family:monospace;">${fmtV(grandTotalRounded)}</td>
+                                        </tr>
+                                    </table>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- FOOTER (flex-shrink:0 — always at bottom) -->
+                <div style="display:flex;flex-direction:column;flex-shrink:0;width:100%;margin-top:0;">
+
+                    <!-- Bank details if enabled -->
+                    ${s.showBank !== false && bankName ? `
+                    <div style="padding:0 40px;margin-bottom:6px;display:flex;gap:15px;">
+                        <div style="flex:1.5;background:#f8fafc;border:1.5px dashed #cbd5e1;border-radius:4px;padding:5px 12px;text-align:left;font-size:9px;line-height:1.4;">
+                            <strong style="font-size:9.5px;color:#003366;display:block;border-bottom:1px dashed #cbd5e1;padding-bottom:2px;margin-bottom:3px;text-transform:uppercase;font-family:'Outfit',sans-serif;">Bank Details for Payment</strong>
+                            <div style="display:grid;grid-template-columns:80px 1fr;gap:2px;">
+                                <span style="color:#64748b;">Bank:</span><span style="font-weight:700;color:#334155;">${bankName}</span>
+                                <span style="color:#64748b;">Account No:</span><span style="font-weight:700;color:#334155;">${bankAccount}</span>
+                                <span style="color:#64748b;">Branch/IFSC:</span><span style="font-weight:700;color:#334155;">${bankBranch}${bankIFSC ? ' - ' + bankIFSC : ''}</span>
+                            </div>
+                        </div>
+                        <div style="flex:1;"></div>
+                    </div>` : ''}
+
+                    <!-- Terms + Signatures + Wave footer -->
+                    <div style="display:flex;justify-content:space-between;align-items:flex-end;padding:0 0 0 40px;margin-top:4px;min-height:90px;">
+
+                        <!-- Left: Terms & Conditions -->
+                        <div style="flex:1.3;text-align:left;padding-bottom:8px;font-size:8.5px;line-height:1.35;color:#475569;">
+                            <strong style="font-size:9px;color:#1e293b;text-decoration:underline;display:block;margin-bottom:3px;text-transform:uppercase;font-family:'Outfit',sans-serif;">Terms &amp; Conditions</strong>
+                            <div style="font-weight:500;">
+                                ${q.termsConditions ? q.termsConditions.replace(/\n/g, '<br>') : `
+                                1. THIS IS A QUOTATION — NOT A TAX INVOICE.<br>
+                                2. PRICES VALID AS PER THE VALIDITY DATE ABOVE.<br>
+                                3. GOODS ONCE SOLD CANNOT BE RETURNED.<br>
+                                4. SUBJECT TO ${(s.city || 'LOCAL').toUpperCase()} JURISDICTION.<br>
+                                5. PAYMENT TERMS AS AGREED.`}
+                            </div>
+                            ${q.notes ? `<div style="margin-top:4px;color:#003366;font-weight:700;font-size:8.5px;">Note: ${q.notes}</div>` : ''}
+                        </div>
+
+                        <!-- Center: Authorised signature -->
+                        <div style="flex:0.9;text-align:center;padding-bottom:8px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:85px;margin-left:20px;box-sizing:border-box;color:#003366;">
+                            <div style="font-weight:800;font-size:9px;text-transform:uppercase;margin-bottom:4px;font-family:'Outfit',sans-serif;">For ${compName}</div>
+                            ${s.showSignature && s.signature ? `<img src="${s.signature}" style="max-height:32px;max-width:120px;display:block;margin-bottom:2px;">` : '<div style="height:32px;"></div>'}
+                            <div style="border-top:1px solid #003366;width:160px;padding-top:4px;font-weight:800;font-size:9px;text-transform:uppercase;text-align:center;font-family:'Outfit',sans-serif;">
+                                Authorised Signatory
+                            </div>
+                        </div>
+
+                        <!-- Right: Wave block (same as invoice) -->
+                        <div style="position:relative;width:46%;height:90px;overflow:hidden;display:block;">
+                            <svg width="400" height="100" viewBox="0 0 400 100" preserveAspectRatio="none" style="position:absolute;bottom:0;left:0;width:100%;height:90px;z-index:1;">
+                                <path d="M 400,100 L 400,10 C 250,10 150,100 0,100 Z" fill="#bae6fd"/>
+                            </svg>
+                            <svg width="400" height="100" viewBox="0 0 400 100" preserveAspectRatio="none" style="position:absolute;bottom:0;left:0;width:100%;height:90px;z-index:2;">
+                                <path d="M 400,100 L 400,0 C 250,0 150,100 0,100 Z" fill="#003366"/>
+                            </svg>
+                            <div style="position:absolute;bottom:0;right:0;width:100%;height:80px;z-index:3;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;color:white;padding:0 40px 0 130px;text-align:right;box-sizing:border-box;">
+                                <div style="font-weight:800;font-family:'Outfit',sans-serif;font-size:11px;color:white;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Thank You!</div>
+                                <div style="font-size:8px;font-weight:600;color:#bae6fd;letter-spacing:0.5px;text-transform:uppercase;">Quality &amp; Reliability Delivered</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bottom blue strip -->
+                    <div style="background:#003366;height:8px;width:100%;border-radius:0 0 4px 4px;margin-top:2px;"></div>
+                </div>
+            </div>`;
+        }
+
+        /* ─── Convert to Invoice ─── */
+        function convertToInvoice() {
+            if (!viewingQ) return;
+            const q = viewingQ;
+            const invNo = DB.nextInvoiceNo();
+            const inv = {
+                invoiceNo: invNo, date: today(), duedate: addDays(30),
+                paymentStatus: 'pending', paidAmount: 0,
+                customerId: q.customerId, customerName: q.customerName,
+                customerGSTIN: q.customerGSTIN, customerAddress: q.customerAddress,
+                customerStateCode: q.customerStateCode,
+                items: q.items, gstType: q.gstType,
+                subtotal: q.subtotal, totalCGST: q.totalCGST, totalSGST: q.totalSGST,
+                totalIGST: q.totalIGST, totalGST: q.totalGST, grandTotal: q.grandTotal,
+                termsConditions: q.termsConditions, notes: q.notes, quotationId: q.id
+            };
+            DB.addInvoice(inv);
+            DB.updateQuotation(q.id, { status: 'converted' });
+            toast('Converted to Invoice: ' + invNo + '!');
+            closeModal('view-modal'); renderList();
+        }
+
+        /* ─── WhatsApp share ─── */
+        function shareWhatsApp() {
+            if (!viewingQ) return;
+            const q = viewingQ; const s = DB.getSettings();
+            const msg = `*Quotation from ${s.name || 'Company'}*\n\nQuotation No: ${q.quotationNo}\nDate: ${fmtDate(q.date)}\nValid Until: ${fmtDate(q.validUntil)}\n\nDear ${q.customerName || 'Customer'},\n\nPlease find our quotation for your requirements.\n\nTotal Amount: ${fmtCur(q.grandTotal)}\n\nThank you for your business!\n\n${s.name || ''}`;
+            window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+        }
+
+        /* ─── Dedicated print window (same as invoice & challan) ─── */
+        function printQuotation() {
+            if (!viewingQ) return;
+            const el = document.getElementById('q-print-content');
+            if (!el) { alert('No quotation loaded.'); return; }
+
+            const html = el.outerHTML;
+            const pw = window.open('', '_blank', 'width=900,height=1200,menubar=no,toolbar=no,location=no,status=no');
+            if (!pw) { alert('Pop-up blocked! Please allow pop-ups for this site.'); return; }
+
+            pw.document.open();
+            pw.document.write(`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Quotation ${viewingQ.quotationNo || ''}</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  @page { size: A4; margin: 10mm; }
+  *, *::before, *::after {
+    box-sizing: border-box;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  html, body { margin: 0; padding: 0; background: white; font-family: 'Outfit', sans-serif; }
+  #q-print-content {
+    width: 190mm !important;
+    height: 277mm !important;
+    min-height: 277mm !important;
+    max-height: 277mm !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    border: none !important;
+    padding: 0 !important;
+    background: white !important;
+  }
+  .quotation-body-section {
+    flex: 1 1 auto !important;
+    overflow: hidden !important;
+  }
+  .quotation-items-table {
+    table-layout: fixed !important;
+    width: 100% !important;
+    font-size: 9pt !important;
+    border-collapse: collapse !important;
+  }
+  .quotation-items-table td, .quotation-items-table th { font-size: 9pt !important; }
+</style>
+</head>
+<body>
+${html}
+<script>
+  document.fonts.ready.then(function() {
+    window.print();
+    window.addEventListener('afterprint', function() { window.close(); });
+    setTimeout(function() { window.close(); }, 5000);
+  });
+<\/script>
+</body>
+</html>`);
+            pw.document.close();
+        }
+
+        DB.init().then(() => {
+            document.getElementById('sidebar-mount').innerHTML = sidebarHTML('quotation.html');
+            initSidebarUser();
+            renderList();
+        });
+    </script>
+</body>
+
+</html>
